@@ -1,0 +1,2285 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Somnus Lab — Arquitectura del Sueño y Alarmas Inteligentes</title>
+
+  <!-- Mobile App / PWA Standalone Capabilities -->
+  <meta name="theme-color" content="#050811" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Somnus Lab" />
+  <meta name="application-name" content="Somnus Lab" />
+  <link id="dynamicAppIcon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366F1'/%3E%3Cstop offset='100%25' stop-color='%2338BDF8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='%23050811'/%3E%3Ccircle cx='256' cy='256' r='180' fill='url(%23g)' opacity='0.2'/%3E%3Cpath d='M330 315A115 115 0 0 1 197 182c0-18 4-35 12-50A125 125 0 1 0 380 303c-15 8-32 12-50 12z' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="dynamicManifest" rel="manifest" href="" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            night: {
+              950: '#050811',
+              900: '#0B1021',
+              800: '#131B36',
+              700: '#1E294B',
+            },
+            aurora: {
+              indigo: '#6366F1',
+              violet: '#8B5CF6',
+              cyan: '#38BDF8',
+              amber: '#F59E0B',
+              emerald: '#10B981',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #050811;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Ambient Nocturnal Background Glows */
+    .bg-mesh {
+      background-image: 
+        radial-gradient(at 15% 10%, rgba(99, 102, 241, 0.16) 0px, transparent 50%),
+        radial-gradient(at 85% 20%, rgba(56, 189, 248, 0.12) 0px, transparent 45%),
+        radial-gradient(at 50% 90%, rgba(245, 158, 11, 0.08) 0px, transparent 50%);
+    }
+
+    .glass-card {
+      background: rgba(15, 22, 43, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #818CF8;
+      height: 18px;
+      width: 18px;
+      border-radius: 999px;
+      border: 2px solid #0B1021;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.6);
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.05); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-mesh min-h-screen flex flex-col justify-between selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#050811]/85 backdrop-blur-xl">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <i data-lucide="moon-star" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight text-white leading-none">Somnus <span class="text-indigo-400">Lab</span></h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">Cronobiología & Alarmas</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Native PWA Install Button (Shown automatically when installable) -->
+        <button id="installAppBtn" onclick="triggerPWAInstall()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition-all">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Instalar App</span>
+        </button>
+
+        <!-- Live Clock Pill -->
+        <div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-3 py-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs text-slate-400 hidden sm:inline">Ahora:</span>
+          <span id="liveClock" class="font-mono text-xs sm:text-sm font-bold text-white tabular-nums">--:--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-4xl mx-auto px-4 pb-2.5 flex gap-1.5 overflow-x-auto no-scrollbar">
+      <button onclick="switchTab('naps')" id="tab-naps" class="tab-btn flex-1 min-w-[115px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Siestas & Foco</span>
+      </button>
+      <button onclick="switchTab('night')" id="tab-night" class="tab-btn flex-1 min-w-[115px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white/5 text-slate-300 hover:bg-white/10">
+        <i data-lucide="bed-double" class="w-4 h-4"></i>
+        <span>Sueño Nocturno</span>
+      </button>
+      <button onclick="switchTab('biohack')" id="tab-biohack" class="tab-btn flex-1 min-w-[115px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white/5 text-slate-300 hover:bg-white/10">
+        <i data-lucide="coffee" class="w-4 h-4"></i>
+        <span>Cafeína & Audio</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="max-w-4xl w-full mx-auto px-4 py-6 flex-1 space-y-6 pb-28">
+
+    <!-- ========================================================= -->
+    <!-- CONTEXTO BIOLÓGICO & HÁBITOS DEL DÍA (MOTOR TRANSVERSAL)  -->
+    <!-- ========================================================= -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5 border-cyan-500/25 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white leading-tight">Tu Contexto Biológico Hoy</h2>
+            <p class="text-[11px] text-slate-400">Se guarda automáticamente en tu teléfono</p>
+          </div>
+        </div>
+
+        <button onclick="toggleBioContextPanel()" id="bioToggleBtn" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-cyan-300 flex items-center gap-1.5 transition-all">
+          <span id="bioToggleLabel">Ocultar factores</span>
+          <i data-lucide="chevron-up" id="bioToggleIcon" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Live Physiological Telemetry Pills -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="bg-night-950/80 border border-white/10 rounded-xl p-2.5">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Sueño Anoche</span>
+          <span id="bioPrevSleepBadge" class="font-mono text-sm font-bold text-white">--h --m</span>
+          <span id="bioSleepDebtTag" class="block text-[10px] text-amber-300 mt-0.5">Calculando...</span>
+        </div>
+        <div class="bg-night-950/80 border border-white/10 rounded-xl p-2.5">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Horas Despierto</span>
+          <span id="bioAwakeHoursBadge" class="font-mono text-sm font-bold text-indigo-300">--h --m</span>
+          <span id="bioAdenosineTag" class="block text-[10px] text-slate-400 mt-0.5">Presión adenosina</span>
+        </div>
+        <div class="bg-night-950/80 border border-white/10 rounded-xl p-2.5">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Última Comida</span>
+          <span id="bioMealElapsedBadge" class="font-mono text-sm font-bold text-emerald-300">Hace --</span>
+          <span id="bioDigestionTag" class="block text-[10px] text-slate-400 mt-0.5">Estado gástrico</span>
+        </div>
+        <div class="bg-night-950/80 border border-white/10 rounded-xl p-2.5">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Ventana Circadiana</span>
+          <span id="bioCircadianWindowBadge" class="font-mono text-sm font-bold text-cyan-300">--:-- - --:--</span>
+          <span class="block text-[10px] text-slate-400 mt-0.5">Valle ideal siesta</span>
+        </div>
+      </div>
+
+      <!-- Collapsible Detailed Inputs -->
+      <div id="bioContextInputs" class="space-y-4 pt-2 border-t border-white/10">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="space-y-1">
+            <label for="prevSleepTime" class="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="moon" class="w-3 h-3 text-indigo-400"></i>
+              <span>Te dormiste anoche</span>
+            </label>
+            <input type="time" id="prevSleepTime" value="01:00" onchange="updateBiologicalContext()" class="w-full bg-night-950 border border-white/15 rounded-xl px-3 py-2 font-mono text-sm text-white focus:outline-none focus:border-cyan-400">
+          </div>
+
+          <div class="space-y-1">
+            <label for="prevWakeTime" class="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="sunrise" class="w-3 h-3 text-amber-400"></i>
+              <span>Te despertaste hoy</span>
+            </label>
+            <input type="time" id="prevWakeTime" value="07:30" onchange="updateBiologicalContext()" class="w-full bg-night-950 border border-white/15 rounded-xl px-3 py-2 font-mono text-sm text-white focus:outline-none focus:border-cyan-400">
+          </div>
+
+          <div class="space-y-1">
+            <label for="lastMealTime" class="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="utensils" class="w-3 h-3 text-emerald-400"></i>
+              <span>Hora última comida</span>
+            </label>
+            <input type="time" id="lastMealTime" value="13:30" onchange="updateBiologicalContext()" class="w-full bg-night-950 border border-white/15 rounded-xl px-3 py-2 font-mono text-sm text-white focus:outline-none focus:border-cyan-400">
+          </div>
+
+          <div class="space-y-1">
+            <label for="lastMealType" class="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="flame" class="w-3 h-3 text-orange-400"></i>
+              <span>Tipo de comida</span>
+            </label>
+            <select id="lastMealType" onchange="updateBiologicalContext()" class="w-full bg-night-950 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+              <option value="light" selected>Ligera / Balanceada</option>
+              <option value="heavy">Pesada / Carbos o Grasas</option>
+              <option value="fasting">Snack / Ayuno (&gt;4h)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Extra Physiological Factors (1-tap toggles) -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] text-slate-400 font-medium mr-1">Factores extra:</span>
+          <button type="button" onclick="toggleBioFactor('caffeineRecent')" id="factor-caffeineRecent" class="bio-factor-chip px-3 py-1.5 rounded-full text-xs font-medium border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-all">
+            ☕ Cafeína/Mate reciente
+          </button>
+          <button type="button" onclick="toggleBioFactor('heavyWorkout')" id="factor-heavyWorkout" class="bio-factor-chip px-3 py-1.5 rounded-full text-xs font-medium border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-all">
+            🏋️ Entrenamiento intenso hoy
+          </button>
+          <button type="button" onclick="toggleBioFactor('highScreenStress')" id="factor-highScreenStress" class="bio-factor-chip px-3 py-1.5 rounded-full text-xs font-medium border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-all">
+            💻 Fatiga mental / Pantallas
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 1: SIESTAS ESTRATÉGICAS & OBJETIVOS COGNITIVOS     -->
+    <!-- ========================================================= -->
+    <section id="view-naps" class="space-y-6">
+      
+      <!-- Step 1: Select Cognitive Goal -->
+      <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Paso 1 · Tu Objetivo</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">¿Qué vas a hacer después de dormir?</h2>
+          </div>
+          <span class="text-xs text-slate-400 bg-white/5 px-3 py-1 rounded-full self-start sm:self-auto">Arquitectura de fases</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="napGoalsGrid">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+        <!-- Custom Objective Input & Personalized Task Configuration -->
+        <div class="bg-night-950/75 border border-white/10 rounded-xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label for="customNapTaskInput" class="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+              <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+              <span>Describí tu tarea u objetivo específico (opcional — se guarda en tu alarma):</span>
+            </label>
+            <span class="text-[11px] text-slate-400">Personaliza diagnóstico y etiqueta</span>
+          </div>
+          <input type="text" id="customNapTaskInput" oninput="recalculateNap()" placeholder="Ej: Programar módulo complejo, estudiar anatomía, manejar 2hs, entrenar..." class="w-full bg-night-900 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400">
+
+          <!-- Sub-panel shown when "Objetivo Personalizado" card is selected -->
+          <div id="customGoalControls" class="hidden pt-2 border-t border-white/10 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label class="text-[11px] font-semibold text-slate-300">Enfoque cognitivo/físico buscado:</label>
+                <select id="customGoalProfile" onchange="recalculateNap()" class="w-full bg-night-900 border border-indigo-500/40 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+                  <option value="20|focus">Creatividad, código o trabajo analítico (20 min)</option>
+                  <option value="12|alert">Alerta rápida / Conducción segura (12 min)</option>
+                  <option value="45|memory">Estudio intenso / Memorización de datos (45 min)</option>
+                  <option value="90|recovery">Recuperación física y mental total (90 min)</option>
+                  <option value="manual|manual">Duración manual exacta (Elegir minutos)</option>
+                </select>
+              </div>
+
+              <div id="customManualDurationWrap" class="hidden space-y-1">
+                <div class="flex justify-between text-[11px] font-semibold text-slate-300">
+                  <span>Minutos netos de sueño:</span>
+                  <span id="customManualMinsLabel" class="font-mono text-indigo-300">25 min</span>
+                </div>
+                <input type="range" id="customManualMinsSlider" min="10" max="120" step="5" value="25" oninput="recalculateNap()" class="w-full mt-2">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Timing & Latency Fine-Tuning -->
+      <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Paso 2 · Calibración Personal</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-0.5">¿Cuándo te acostás y cuánto tardás en dormirte?</h3>
+          </div>
+          
+          <!-- Start Time Toggle -->
+          <div class="flex items-center gap-2 bg-night-950/80 p-1.5 rounded-xl border border-white/10 self-start">
+            <button onclick="setNapStartMode('now')" id="napStartNowBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition-all">
+              Ahora mismo
+            </button>
+            <button onclick="setNapStartMode('custom')" id="napStartCustomBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all">
+              Elegir hora
+            </button>
+          </div>
+        </div>
+
+        <!-- Custom Start Time Input (Hidden by default) -->
+        <div id="customNapTimeWrapper" class="hidden bg-white/5 border border-white/10 rounded-xl p-3.5 flex items-center justify-between">
+          <label for="customNapStartInput" class="text-sm text-slate-300 font-medium">Hora a la que te acostás:</label>
+          <input type="time" id="customNapStartInput" onchange="recalculateNap()" class="bg-night-950 border border-indigo-500/40 rounded-lg px-3 py-1.5 font-mono text-white text-base focus:outline-none focus:border-indigo-400">
+        </div>
+
+        <!-- Sleep Latency Selector -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs sm:text-sm text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="hourglass" class="w-4 h-4 text-indigo-400"></i>
+              <span>Tiempo para conciliar el sueño (Latencia):</span>
+            </label>
+            <span id="latencyValueLabel" class="font-mono text-sm font-bold text-indigo-300 bg-indigo-500/15 px-2.5 py-0.5 rounded-md">10 min</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <button onclick="setLatency('auto')" class="latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-indigo-500 bg-indigo-500/20 text-white" data-lat="auto">✨ Auto (Bio)</button>
+            <button onclick="setLatency(0)" class="latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10" data-lat="0">0m (Ya con sueño)</button>
+            <button onclick="setLatency(5)" class="latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10" data-lat="5">5 min</button>
+            <button onclick="setLatency(10)" class="latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10" data-lat="10">10 min</button>
+            <button onclick="setLatency(14)" class="latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10" data-lat="14">14m (Prom.)</button>
+            <button onclick="setLatency(20)" class="latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10" data-lat="20">20 min</button>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            *Sumamos tu latencia al tiempo neto de sueño para que la alarma suene exactamente cuando cumplas los minutos reales de descanso, evitando cortarte el ciclo antes de tiempo.
+          </p>
+        </div>
+      </div>
+
+      <!-- Step 3: Result Card & Actionable Protocol -->
+      <div id="napResultCard" class="glass-card rounded-2xl p-5 sm:p-7 border-indigo-500/30 shadow-2xl shadow-indigo-950/40 relative overflow-hidden">
+        <!-- Decorative glow -->
+        <div class="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none"></div>
+
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div class="space-y-3 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="resBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                Power Nap · Creatividad y Enfoque
+              </span>
+              <span id="resInertiaBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                Cero inercia del sueño
+              </span>
+            </div>
+
+            <h3 id="resTitle" class="text-xl sm:text-2xl font-extrabold text-white">
+              Dormí 20 minutos netos
+            </h3>
+            
+            <p id="resScience" class="text-sm text-slate-300 leading-relaxed">
+              Te mantiene en Fase 2 (sueño ligero con husos del sueño), consolidando la memoria motora, despejando la adenosina y potenciando el pensamiento divergente sin entrar en sueño profundo.
+            </p>
+
+            <!-- Dynamic Chronobiological & Digestive Diagnosis Box -->
+            <div id="napBioDiagnosisBox" class="bg-night-950/85 border border-cyan-500/25 rounded-xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                  <i data-lucide="stethoscope" class="w-3.5 h-3.5"></i>
+                  <span>Análisis según tu día</span>
+                </span>
+                <span id="napPostWakeTipTag" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/5 text-slate-300">Protocolo post-alarma</span>
+              </div>
+              <ul id="napBioInsightsList" class="text-xs text-slate-300 space-y-1.5">
+                <!-- Populated dynamically -->
+              </ul>
+            </div>
+
+            <!-- Coffee Nap Special Protocol Box (Shown only when Coffee Nap is selected) -->
+            <div id="coffeeNapProtocol" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 space-y-2.5">
+              <div class="flex items-center gap-2 text-amber-300 font-bold text-sm">
+                <i data-lucide="zap" class="w-4 h-4"></i>
+                <span>Protocolo Exacto de Coffee Nap (Sinergia Bioquímica)</span>
+              </div>
+              <ol class="text-xs text-slate-200 space-y-1.5 list-decimal list-inside">
+                <li><strong>Ahora (<span id="cnStep1Time">--:--</span>):</strong> Tomá 1 espresso solo o mate rápido (sin azúcar en exceso).</li>
+                <li><strong>Inmediatamente:</strong> Acostate y cerrá los ojos. La siesta limpia la <em>adenosina</em> acumulada en tu cerebro.</li>
+                <li><strong>Al sonar la alarma (<span id="cnStep3Time">--:--</span>):</strong> La cafeína llega al torrente sanguíneo justo cuando los receptores están limpios. Efecto de alerta duplicado.</li>
+              </ol>
+            </div>
+
+            <!-- Sleep Stages Visual Bar -->
+            <div class="pt-1 space-y-1.5">
+              <div class="flex justify-between text-[11px] text-slate-400">
+                <span>Distribución estimada en cama (<span id="resTotalBedTime">30 min</span> totales)</span>
+                <span id="resBrainwave" class="text-cyan-300 font-medium">Ondas Alfa → Theta</span>
+              </div>
+              <div id="resStagesBar" class="h-2.5 w-full rounded-full bg-night-950 overflow-hidden flex gap-0.5 p-0.5 border border-white/10">
+                <!-- Dynamic segments -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Target Wake Time & CTA -->
+          <div class="bg-night-950/90 border border-white/10 rounded-2xl p-5 flex flex-col items-center justify-center text-center min-w-[230px] space-y-3">
+            <span class="text-xs uppercase tracking-widest text-slate-400 font-semibold">Poner Alarma a las</span>
+            <div id="resWakeTime" class="font-mono text-4xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-200 to-cyan-300 tabular-nums">
+              --:--
+            </div>
+            <div id="resBreakdownText" class="text-xs text-slate-400">
+              20m sueño + 10m para dormirte
+            </div>
+
+            <button onclick="openAlarmModalFromNap()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all active:scale-95">
+              <i data-lucide="alarm-clock-plus" class="w-4 h-4"></i>
+              <span>Agregar Alarma al Celu</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 2: SUEÑO NOCTURNO (CICLOS DE 90 MINUTOS)          -->
+    <!-- ========================================================= -->
+    <section id="view-night" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-violet-400">Arquitectura Nocturna</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">Calculadora de Ciclos de 90 Minutos</h2>
+          </div>
+
+          <!-- Direction Switch -->
+          <div class="flex bg-night-950/90 p-1 rounded-xl border border-white/10 self-start">
+            <button onclick="setNightDirection('wakeAt')" id="dirWakeAtBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition-all">
+              Quiero despertar a las...
+            </button>
+            <button onclick="setNightDirection('sleepAt')" id="dirSleepAtBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all">
+              Me duermo a las...
+            </button>
+          </div>
+        </div>
+
+        <!-- Night Objective & Context Selector -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-night-950/70 border border-white/10 rounded-xl p-3.5">
+          <div class="space-y-1">
+            <label for="nightGoalSelect" class="text-xs font-semibold text-violet-300 flex items-center gap-1.5">
+              <i data-lucide="target" class="w-3.5 h-3.5"></i>
+              <span>Objetivo para mañana:</span>
+            </label>
+            <select id="nightGoalSelect" onchange="calculateNightCycles()" class="w-full bg-night-900 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-violet-400">
+              <option value="standard">Rendimiento cognitivo estable (5 ciclos / 7.5h)</option>
+              <option value="recovery">Recuperar deuda o entrenamiento pesado (6 ciclos / 9h)</option>
+              <option value="exam">Examen / Alta creatividad y memoria REM (5-6 ciclos)</option>
+              <option value="short">Noche corta / Emergencia sin cortar ciclo (4 ciclos / 6h)</option>
+            </select>
+          </div>
+
+          <div class="space-y-1">
+            <label for="nightCustomGoalInput" class="text-xs font-semibold text-slate-300">Etiqueta personalizada de alarma (opcional):</label>
+            <input type="text" id="nightCustomGoalInput" oninput="calculateNightCycles()" placeholder="Ej: Reunión clave, examen final, vuelo..." class="w-full bg-night-900 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-400">
+          </div>
+        </div>
+
+        <!-- Digestive & Circadian Night Advisory Banner -->
+        <div id="nightBioBanner" class="bg-violet-500/10 border border-violet-500/25 rounded-xl p-3.5 text-xs text-slate-200 flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-violet-300 shrink-0 mt-0.5"></i>
+          <div id="nightBioBannerText" class="space-y-1">
+            Calculando recomendación nocturna según tu última comida y sueño previo...
+          </div>
+        </div>
+
+        <!-- Time Picker & Latency -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white/5 border border-white/10 rounded-xl p-4">
+          <div class="space-y-1.5">
+            <label id="nightTimeLabel" for="nightTargetTimeInput" class="text-xs font-semibold text-slate-300 block">
+              Hora a la que necesitás despertarte:
+            </label>
+            <div class="flex items-center gap-2">
+              <input type="time" id="nightTargetTimeInput" value="07:30" onchange="calculateNightCycles()" class="flex-1 bg-night-950 border border-violet-500/40 rounded-xl px-4 py-2.5 font-mono text-xl font-bold text-white focus:outline-none focus:border-violet-400">
+              <button id="nightNowBtn" onclick="setNightToNow()" class="hidden px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white">
+                Ahora
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-semibold text-slate-300">
+              <span>Tiempo para conciliar el sueño:</span>
+              <span id="nightLatencyDisplay" class="font-mono text-violet-300">15 min</span>
+            </div>
+            <input type="range" id="nightLatencySlider" min="0" max="45" step="1" value="15" oninput="calculateNightCycles(true)" class="w-full mt-3">
+            <div class="flex justify-between text-[10px] text-slate-400">
+              <span>0m (Inmediato)</span>
+              <span>15m (Estándar)</span>
+              <span>45m (Insomnio leve)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cycles Results Grid -->
+        <div class="space-y-3">
+          <h3 id="nightResultsSubtitle" class="text-sm font-semibold text-slate-300">
+            Horarios óptimos para irte a dormir (despertando al final de un ciclo REM):
+          </h3>
+          <div id="nightCyclesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 3: CAFEÍNA (VIDA MEDIA) & SONIDOS AMBIENTALES     -->
+    <!-- ========================================================= -->
+    <section id="view-biohack" class="hidden space-y-6">
+      
+      <!-- Caffeine Half-Life Calculator -->
+      <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Farmacocinética · Vida Media (~5h)</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">Calculadora de Despeje de Cafeína</h2>
+            <p class="text-xs text-slate-400 mt-1">La cafeína bloquea el sueño profundo incluso si lográs quedarte dormido. Calculá cuándo se limpia de tu sistema.</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+            <i data-lucide="cup-soda" class="w-5 h-5 text-amber-400"></i>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-300">Bebida consumida</label>
+            <select id="caffeineDrink" onchange="calculateCaffeine()" class="w-full bg-night-950 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+              <option value="65">Café Espresso (65 mg)</option>
+              <option value="110" selected>Café Filtrado / Americano (110 mg)</option>
+              <option value="80">Mate Cebado - 1 termo aprox. (80 mg)</option>
+              <option value="160">Café Doble / Cold Brew (160 mg)</option>
+              <option value="80">Bebida Energética 250ml (80 mg)</option>
+              <option value="35">Té Verde / Matcha (35 mg)</option>
+            </select>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-300">Hora de consumo</label>
+            <input type="time" id="caffeineTime" value="15:00" onchange="calculateCaffeine()" class="w-full bg-night-950 border border-white/15 rounded-xl px-3 py-2 font-mono text-base text-white focus:outline-none focus:border-amber-400">
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-300">Metabolismo</label>
+            <select id="caffeineHalfLife" onchange="calculateCaffeine()" class="w-full bg-night-950 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+              <option value="4">Rápido (4h vida media)</option>
+              <option value="5" selected>Normal (5h vida media)</option>
+              <option value="6.5">Lento / Sensible (6.5h vida media)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-night-950/80 border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <span class="text-xs text-slate-400">Hora óptima para sueño profundo reparador (&lt; 25 mg residuales):</span>
+            <div class="flex items-baseline gap-2">
+              <span id="caffeineSafeTime" class="font-mono text-2xl sm:text-3xl font-extrabold text-amber-400">--:--</span>
+              <span id="caffeineHoursNeeded" class="text-xs text-slate-400">(en -- horas)</span>
+            </div>
+          </div>
+          <div id="caffeineCurrentStatus" class="text-xs bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-slate-300 max-w-xs">
+            Calculando carga actual en sangre...
+          </div>
+        </div>
+      </div>
+
+      <!-- Ambient Sound & Binaural Generator (Web Audio API) -->
+      <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Sintetizador Acústico · Sin Internet</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">Generador de Ruido Marrón & Ondas Theta</h2>
+            <p class="text-xs text-slate-400 mt-1">Bloquea ruidos externos durante tu siesta o induce relajación profunda mediante frecuencias binaurales generadas en tiempo real.</p>
+          </div>
+          <div id="audioStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/5 text-slate-400 border border-white/10">
+            Apagado
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button onclick="toggleSoundscape('brown')" id="sound-brown" class="sound-btn p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-left space-y-1.5 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Ruido Marrón</span>
+              <i data-lucide="waves" class="w-4 h-4 text-cyan-400"></i>
+            </div>
+            <p class="text-[11px] text-slate-400">Frecuencias graves profundas tipo cascada lejana. Ideal para aislar voces y tránsito.</p>
+          </button>
+
+          <button onclick="toggleSoundscape('pink')" id="sound-pink" class="sound-btn p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-left space-y-1.5 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Lluvia Rosa</span>
+              <i data-lucide="cloud-rain" class="w-4 h-4 text-indigo-400"></i>
+            </div>
+            <p class="text-[11px] text-slate-400">Espectro equilibrado que estabiliza las ondas cerebrales durante el sueño ligero.</p>
+          </button>
+
+          <button onclick="toggleSoundscape('theta')" id="sound-theta" class="sound-btn p-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-left space-y-1.5 transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Binaural Theta 6Hz</span>
+              <i data-lucide="headphones" class="w-4 h-4 text-violet-400"></i>
+            </div>
+            <p class="text-[11px] text-slate-400">Portadora cálida de 180Hz/186Hz (usar auriculares) para acelerar el inicio de la siesta.</p>
+          </button>
+        </div>
+
+        <!-- Volume Control -->
+        <div class="flex items-center gap-4 bg-night-950/70 p-3.5 rounded-xl border border-white/10">
+          <i data-lucide="volume-2" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          <input type="range" id="ambientVolume" min="0" max="1" step="0.02" value="0.35" oninput="updateAmbientVolume(this.value)" class="flex-1">
+          <button onclick="stopSoundscape()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold border border-rose-500/25">
+            Silenciar
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- FLOATING ARMED ALARM BAR (VISIBLE WHEN IN-APP ALARM ACTIVE)-->
+  <!-- ========================================================= -->
+  <div id="armedAlarmBanner" class="hidden fixed bottom-4 left-4 right-4 z-40 max-w-2xl mx-auto">
+    <div class="bg-gradient-to-r from-indigo-900/95 to-slate-900/95 backdrop-blur-xl border border-indigo-400/40 rounded-2xl p-3.5 sm:p-4 shadow-2xl flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center relative">
+          <span class="absolute inset-0 rounded-xl bg-indigo-400/30 animate-pulse-ring"></span>
+          <i data-lucide="alarm-clock" class="w-5 h-5 text-indigo-300 relative z-10"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-indigo-300 uppercase tracking-wider">Alarma Web Activa</span>
+            <span id="wakeLockIndicator" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Pantalla protegida
+            </span>
+          </div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="armedTargetDisplay" class="font-mono text-lg font-extrabold text-white">--:--</span>
+            <span id="armedCountdownDisplay" class="font-mono text-xs text-cyan-300">(falta --:--:--)</span>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="cancelInAppAlarm()" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/30 text-xs font-bold transition-all">
+        Cancelar
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: INTEGRACIÓN DE ALARMA DIRECTA AL SISTEMA / CELU    -->
+  <!-- ========================================================= -->
+  <div id="alarmIntegrationModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#0D1326] border border-white/15 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      
+      <div class="flex items-start justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Sincronización con tu Celular</span>
+          <h3 class="text-xl font-extrabold text-white mt-0.5">Configurar Alarma del Sistema</h3>
+        </div>
+        <button onclick="closeAlarmModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Target Time Summary -->
+      <div class="bg-night-950 border border-indigo-500/30 rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <div id="modalAlarmLabel" class="text-xs font-semibold text-indigo-300">Power Nap · Creatividad</div>
+          <div id="modalAlarmSub" class="text-[11px] text-slate-400 mt-0.5">20 min sueño + 10 min latencia</div>
+        </div>
+        <div id="modalAlarmTime" class="font-mono text-3xl sm:text-4xl font-extrabold text-white tabular-nums">
+          --:--
+        </div>
+      </div>
+
+      <!-- Platform Bridges -->
+      <div class="space-y-3">
+        <p class="text-xs text-slate-300 font-medium">Elegí cómo querés que suene en tu teléfono:</p>
+
+        <!-- Option 1: Android Native Clock Intent (Multi-vendor compatible) -->
+        <button type="button" onclick="triggerAndroidNativeAlarm()" class="w-full text-left p-4 rounded-2xl bg-gradient-to-r from-emerald-600/20 to-teal-600/20 hover:from-emerald-600/30 hover:to-teal-600/30 border border-emerald-500/40 transition-all group">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-300">
+                <i data-lucide="smartphone" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-white flex items-center gap-2">
+                  <span>Abrir Reloj Nativo (Android)</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">1 Toque</span>
+                </div>
+                <p class="text-xs text-slate-300 mt-0.5">Crea la alarma directamente en la app Reloj (Google, Samsung, Motorola, Xiaomi).</p>
+              </div>
+            </div>
+            <i data-lucide="external-link" class="w-4 h-4 text-emerald-300 group-hover:translate-x-0.5 transition-transform"></i>
+          </div>
+        </button>
+
+        <!-- Option 2: iPhone Clock / Shortcuts Direct Bridge -->
+        <button type="button" onclick="triggerIOSNativeAlarm()" class="w-full text-left p-4 rounded-2xl bg-gradient-to-r from-sky-600/20 to-blue-600/20 hover:from-sky-600/30 hover:to-blue-600/30 border border-sky-500/40 transition-all group">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-sky-500/20 flex items-center justify-center text-sky-300">
+                <i data-lucide="watch" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-white flex items-center gap-2">
+                  <span>Reloj / Atajos iOS (iPhone)</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">iOS</span>
+                </div>
+                <p class="text-xs text-slate-300 mt-0.5">Copia la hora exacta y abre la app Reloj (o tu Atajo "Somnus") en iPhone.</p>
+              </div>
+            </div>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-sky-300"></i>
+          </div>
+        </button>
+
+        <!-- Option 3: iOS & Android Calendar Alarm (.ics) -->
+        <button onclick="downloadCalendarAlarmICS()" class="w-full text-left p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 transition-all group">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-300">
+                <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-white flex items-center gap-2">
+                  <span>Alarma de Calendario (.ics)</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Universal</span>
+                </div>
+                <p class="text-xs text-slate-300 mt-0.5">Guarda un evento con alerta sonora del sistema (funciona incluso apagando la app).</p>
+              </div>
+            </div>
+            <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
+          </div>
+        </button>
+
+        <!-- Option 4: In-App Progressive Web Alarm + Wake Lock + System Notification -->
+        <button onclick="armInAppAlarm()" class="w-full text-left p-4 rounded-2xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 transition-all">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-500/25 flex items-center justify-center text-indigo-300">
+                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-white">Alarma Web + Notificación del Sistema</div>
+                <p class="text-xs text-slate-300 mt-0.5">Mantiene pantalla activa (Wake Lock), envía notificación nativa y suena con melodía + vibración.</p>
+              </div>
+            </div>
+            <i data-lucide="play" class="w-4 h-4 text-indigo-300"></i>
+          </div>
+        </button>
+      </div>
+
+      <!-- Copy Helper & Sound Test -->
+      <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+        <button onclick="copyAlarmTime()" class="flex-1 py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 flex items-center justify-center gap-1.5">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>Copiar hora (<span id="copyBtnTimeText">--:--</span>)</span>
+        </button>
+        <button onclick="previewAlarmSound()" class="py-2.5 px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-amber-300 flex items-center justify-center gap-1.5">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          <span>Probar tono</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FULLSCREEN RINGING OVERLAY (WHEN IN-APP ALARM FIRES)      -->
+  <!-- ========================================================= -->
+  <div id="ringingOverlay" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-indigo-950 via-[#070B19] to-amber-950/80 flex flex-col items-center justify-center p-6 text-center space-y-8">
+    <div class="w-24 h-24 rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center animate-bounce shadow-2xl shadow-amber-500/30">
+      <i data-lucide="sun" class="w-12 h-12 text-amber-300"></i>
+    </div>
+    
+    <div class="space-y-2">
+      <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-widest">
+        Ciclo Completado
+      </span>
+      <h2 id="ringingTimeDisplay" class="font-mono text-6xl font-extrabold text-white tabular-nums">--:--</h2>
+      <p id="ringingGoalDisplay" class="text-base text-slate-300 max-w-md">
+        Es momento de despertar. Exponete a luz brillante y tomá un vaso de agua.
+      </p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
+      <button onclick="snoozeInAppAlarm(5)" class="flex-1 py-4 px-5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm">
+        +5 min (Snooze)
+      </button>
+      <button onclick="dismissRingingAlarm()" class="flex-1 py-4 px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-night-950 font-extrabold text-sm shadow-xl shadow-amber-500/30">
+        ¡Estoy Despierto!
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT LOGIC                                          -->
+  <!-- ========================================================= -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. SCIENTIFIC NAP PROTOCOLS DATA
+    // ---------------------------------------------------------
+    const NAP_GOALS = [
+      {
+        id: 'creativity_focus',
+        icon: 'sparkles',
+        color: 'indigo',
+        shortTitle: 'Creatividad y Enfoque',
+        subtitle: 'Ideal antes de trabajar o estudiar',
+        badge: 'Power Nap · 20 min netos',
+        duration: 20,
+        inertia: 'Cero inercia del sueño',
+        inertiaType: 'good',
+        title: 'Dormí 20 minutos netos (Power Nap)',
+        science: 'Te mantiene en Fase 2 (sueño ligero rico en husos del sueño). Limpia la adenosina acumulada, mejora la atención sostenida y desbloquea el pensamiento creativo sin caer en sueño profundo.',
+        brainwave: 'Ondas Alfa → Theta ligero',
+        stages: [
+          { label: 'Latencia', pct: 30, color: 'bg-slate-600' },
+          { label: 'Fase 1-2 (Foco)', pct: 70, color: 'bg-indigo-400' }
+        ]
+      },
+      {
+        id: 'coffee_nap',
+        icon: 'coffee',
+        color: 'amber',
+        shortTitle: 'Coffee Nap (Doble Boost)',
+        subtitle: 'Café/Mate + Siesta de 20 min',
+        badge: 'Coffee Nap · 20 min netos',
+        duration: 20,
+        inertia: 'Alerta máxima al despertar',
+        inertiaType: 'good',
+        title: 'Coffee Nap Estratégica de 20 min',
+        science: 'La cafeína tarda ~20-25 minutos en absorberse y llegar al cerebro. Al dormir justo esos 20 minutos, tu cerebro limpia la adenosina natural y la cafeína ocupa los receptores libres al despertar.',
+        brainwave: 'Limpieza Adenosina + Bloqueo',
+        isCoffeeNap: true,
+        stages: [
+          { label: 'Absorción + Latencia', pct: 30, color: 'bg-amber-600' },
+          { label: 'Sueño Ligero', pct: 70, color: 'bg-amber-400' }
+        ]
+      },
+      {
+        id: 'micro_boost',
+        icon: 'zap',
+        color: 'cyan',
+        shortTitle: 'Boost Rápido (Poco Tiempo)',
+        subtitle: 'Recarga express de 12 minutos',
+        badge: 'Micro-Siesta · 12 min netos',
+        duration: 12,
+        inertia: 'Despertar instantáneo',
+        inertiaType: 'good',
+        title: 'Micro-Siesta Express de 12 minutos',
+        science: 'Estudios de la NASA y cronobiología demuestran que incluso 10-12 minutos de desconexión en Fase 1 restauran el estado de alerta subjetivo y reducen la fatiga visual de inmediato.',
+        brainwave: 'Ondas Alfa → Theta inicial',
+        stages: [
+          { label: 'Latencia', pct: 35, color: 'bg-slate-600' },
+          { label: 'Fase 1', pct: 65, color: 'bg-cyan-400' }
+        ]
+      },
+      {
+        id: 'memory_study',
+        icon: 'brain',
+        color: 'violet',
+        shortTitle: 'Memoria y Datos',
+        subtitle: 'Fijar conceptos y estudio intenso',
+        badge: 'Siesta Onda Lenta · 45 min',
+        duration: 45,
+        inertia: 'Inercia moderada (15m margen)',
+        inertiaType: 'warn',
+        title: 'Siesta de Consolidación de 45 min',
+        science: 'Permite entrar en sueño de ondas lentas (SWS), crucial para transferir datos y hechos recientes desde el hipocampo hacia la corteza. Dejá 10-15 min tras despertar antes de tareas críticas.',
+        brainwave: 'Sueño Profundo (Delta)',
+        stages: [
+          { label: 'Latencia', pct: 18, color: 'bg-slate-600' },
+          { label: 'Ligero', pct: 37, color: 'bg-indigo-400' },
+          { label: 'Profundo (SWS)', pct: 45, color: 'bg-violet-500' }
+        ]
+      },
+      {
+        id: 'full_cycle',
+        icon: 'refresh-cw',
+        color: 'emerald',
+        shortTitle: 'Recuperación Total + REM',
+        subtitle: 'Creatividad profunda o mala noche',
+        badge: 'Ciclo Completo · 90 min',
+        duration: 90,
+        inertia: 'Baja inercia (fin de ciclo)',
+        inertiaType: 'good',
+        title: 'Ciclo Completo de 90 minutos',
+        science: 'Recorre todas las fases: sueño ligero, sueño profundo reparador físico y fase REM (donde ocurren las conexiones creativas complejas y la regulación emocional). Despertás al cerrar el ciclo.',
+        brainwave: 'Ligero + Delta + REM',
+        stages: [
+          { label: 'Latencia', pct: 10, color: 'bg-slate-600' },
+          { label: 'Ligero', pct: 35, color: 'bg-indigo-400' },
+          { label: 'Profundo', pct: 30, color: 'bg-violet-500' },
+          { label: 'REM', pct: 25, color: 'bg-emerald-400' }
+        ]
+      },
+      {
+        id: 'custom_goal',
+        icon: 'sliders',
+        color: 'cyan',
+        shortTitle: 'Objetivo Personalizado',
+        subtitle: 'Definí tu meta o duración exacta',
+        badge: 'Personalizado',
+        duration: 20,
+        inertia: 'Adaptado a tu meta',
+        inertiaType: 'good',
+        title: 'Siesta Adaptada a tu Objetivo',
+        science: 'Configuración dinámica que cruza tu tarea específica, tu deuda de sueño de anoche y tu estado digestivo actual.',
+        brainwave: 'Arquitectura Adaptativa',
+        isCustom: true,
+        stages: [
+          { label: 'Latencia', pct: 25, color: 'bg-slate-600' },
+          { label: 'Sueño Objetivo', pct: 75, color: 'bg-cyan-400' }
+        ]
+      }
+    ];
+
+    // ---------------------------------------------------------
+    // 2. APPLICATION STATE
+    // ---------------------------------------------------------
+    let deferredInstallPrompt = null;
+
+    let state = {
+      selectedGoalId: 'creativity_focus',
+      napStartMode: 'now',
+      latencyMode: 'auto',
+      latencyMinutes: 10,
+      calculatedNapTargetDate: null,
+
+      bio: {
+        panelExpanded: true,
+        prevSleepHours: 6.5,
+        sleepDebtHours: 1.5,
+        awakeMinutes: 540,
+        mealElapsedMinutes: 180,
+        caffeineRecent: false,
+        heavyWorkout: false,
+        highScreenStress: false
+      },
+
+      nightDirection: 'wakeAt',
+      nightLatencyManual: false,
+
+      modalAlarm: {
+        targetDate: null,
+        label: '',
+        subtext: ''
+      },
+
+      armedAlarm: {
+        active: false,
+        targetDate: null,
+        label: '',
+        wakeLock: null
+      },
+
+      audioCtx: null,
+      ambientSource: null,
+      ambientGain: null,
+      activeSoundType: null,
+      ringingInterval: null
+    };
+
+    // ---------------------------------------------------------
+    // 3. PWA ICON & MANIFEST GENERATOR + LOCALSTORAGE PERSISTENCE
+    // ---------------------------------------------------------
+    function initPWACapabilities() {
+      // Generate high-res PNG app icon via offscreen Canvas for iOS & Android Home Screen
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // Background
+        ctx.fillStyle = '#050811';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Ambient glow
+        const rad = ctx.createRadialGradient(256, 256, 40, 256, 256, 230);
+        rad.addColorStop(0, 'rgba(99, 102, 241, 0.45)');
+        rad.addColorStop(1, 'rgba(5, 8, 17, 0)');
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Crescent Moon
+        const moonGrad = ctx.createLinearGradient(140, 140, 380, 380);
+        moonGrad.addColorStop(0, '#6366F1');
+        moonGrad.addColorStop(1, '#38BDF8');
+        ctx.fillStyle = moonGrad;
+        ctx.beginPath();
+        ctx.arc(256, 256, 130, 0.25 * Math.PI, 1.75 * Math.PI, false);
+        ctx.arc(315, 210, 105, 1.65 * Math.PI, 0.35 * Math.PI, true);
+        ctx.closePath();
+        ctx.fill();
+
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const appleIcon = document.getElementById('appleTouchIcon');
+        if (appleIcon) appleIcon.setAttribute('href', pngDataUrl);
+
+        // Dynamic Manifest for Standalone Fullscreen mode
+        const manifestObj = {
+          name: 'Somnus Lab — Sueño y Alarmas',
+          short_name: 'Somnus Lab',
+          description: 'Calculadora científica de siestas, ciclos de sueño y alarmas inteligentes.',
+          start_url: window.location.href,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#050811',
+          theme_color: '#050811',
+          icons: [
+            {
+              src: pngDataUrl,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById('dynamicManifest');
+        if (manifestLink) manifestLink.setAttribute('href', manifestUrl);
+      } catch (e) {
+        // Ignore if blocked in restricted preview
+      }
+
+      // Listen for native Android/Chrome install prompt
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const installBtn = document.getElementById('installAppBtn');
+        if (installBtn) {
+          installBtn.classList.remove('hidden');
+          installBtn.classList.add('flex');
+        }
+      });
+    }
+
+    async function triggerPWAInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          showToast('¡Somnus Lab se está instalando en tu pantalla de inicio!');
+          document.getElementById('installAppBtn').classList.add('hidden');
+        }
+        deferredInstallPrompt = null;
+      } else {
+        showToast('Tocá el menú de tu navegador (⋮ o Compartir) y elegí "Agregar a pantalla de inicio".');
+      }
+    }
+
+    function saveUserPreferences() {
+      try {
+        const data = {
+          prevSleepTime: document.getElementById('prevSleepTime')?.value,
+          prevWakeTime: document.getElementById('prevWakeTime')?.value,
+          lastMealTime: document.getElementById('lastMealTime')?.value,
+          lastMealType: document.getElementById('lastMealType')?.value,
+          selectedGoalId: state.selectedGoalId,
+          latencyMode: state.latencyMode,
+          latencyMinutes: state.latencyMinutes,
+          caffeineRecent: state.bio.caffeineRecent,
+          heavyWorkout: state.bio.heavyWorkout,
+          highScreenStress: state.bio.highScreenStress
+        };
+        localStorage.setItem('somnus_lab_prefs_v1', JSON.stringify(data));
+      } catch (e) {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    function loadUserPreferences() {
+      try {
+        const raw = localStorage.getItem('somnus_lab_prefs_v1');
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+
+        if (data.prevSleepTime) document.getElementById('prevSleepTime').value = data.prevSleepTime;
+        if (data.prevWakeTime) document.getElementById('prevWakeTime').value = data.prevWakeTime;
+        if (data.lastMealTime) document.getElementById('lastMealTime').value = data.lastMealTime;
+        if (data.lastMealType) document.getElementById('lastMealType').value = data.lastMealType;
+
+        if (data.selectedGoalId && NAP_GOALS.some(g => g.id === data.selectedGoalId)) {
+          state.selectedGoalId = data.selectedGoalId;
+        }
+        if (data.latencyMode) state.latencyMode = data.latencyMode;
+        if (typeof data.latencyMinutes === 'number') state.latencyMinutes = data.latencyMinutes;
+
+        ['caffeineRecent', 'heavyWorkout', 'highScreenStress'].forEach(key => {
+          if (data[key]) {
+            state.bio[key] = true;
+            const btn = document.getElementById(`factor-${key}`);
+            if (btn) {
+              btn.className = 'bio-factor-chip px-3 py-1.5 rounded-full text-xs font-semibold border border-cyan-400 bg-cyan-500/20 text-white transition-all';
+            }
+          }
+        });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 4. INITIALIZATION & CLOCK LOOP
+    // ---------------------------------------------------------
+    window.onload = function () {
+      try {
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+      } catch (e) {
+        console.warn('Lucide icons init warning:', e);
+      }
+
+      initPWACapabilities();
+      setDefaultCustomInputs();
+      const hasSaved = loadUserPreferences();
+
+      renderNapGoals();
+      if (state.selectedGoalId === 'custom_goal') {
+        document.getElementById('customGoalControls').classList.remove('hidden');
+      }
+      if (hasSaved && state.latencyMode === 'manual') {
+        setLatency(state.latencyMinutes);
+      }
+      updateBiologicalContext();
+
+      // Re-acquire screen wake lock if page returns to visibility while alarm is armed
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState === 'visible' && state.armedAlarm.active) {
+          try {
+            if ('wakeLock' in navigator) {
+              state.armedAlarm.wakeLock = await navigator.wakeLock.request('screen');
+              document.getElementById('wakeLockIndicator').textContent = 'Pantalla protegida';
+            }
+          } catch (err) {}
+        }
+      });
+
+      // Main 1-second tick loop
+      updateLiveClock();
+      setInterval(updateLiveClock, 1000);
+    };
+
+    function setDefaultCustomInputs() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('customNapStartInput').value = `${hh}:${mm}`;
+      document.getElementById('caffeineTime').value = `${hh}:${mm}`;
+
+      const mealDefault = new Date(now.getTime() - 150 * 60000);
+      document.getElementById('lastMealTime').value = formatTimeHHMM(mealDefault);
+    }
+
+    function updateLiveClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('liveClock').textContent = `${hh}:${mm}:${ss}`;
+
+      if (now.getSeconds() === 0) {
+        updateBiologicalContext();
+      }
+
+      if (state.armedAlarm.active && state.armedAlarm.targetDate) {
+        const diffMs = state.armedAlarm.targetDate.getTime() - now.getTime();
+        if (diffMs <= 0) {
+          triggerInAppAlarmRing();
+        } else {
+          const totalSec = Math.ceil(diffMs / 1000);
+          const hrs = Math.floor(totalSec / 3600);
+          const mins = Math.floor((totalSec % 3600) / 60);
+          const secs = totalSec % 60;
+          const countdownStr = hrs > 0
+            ? `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`
+            : `${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+          document.getElementById('armedCountdownDisplay').textContent = `(en ${countdownStr})`;
+        }
+      }
+    }
+
+    function formatTimeHHMM(date) {
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function parseHHMMToMinutes(str) {
+      if (!str || !str.includes(':')) return 0;
+      const [h, m] = str.split(':').map(Number);
+      return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m);
+    }
+
+    // ---------------------------------------------------------
+    // 5. BIOLOGICAL CONTEXT ENGINE
+    // ---------------------------------------------------------
+    function toggleBioContextPanel() {
+      state.bio.panelExpanded = !state.bio.panelExpanded;
+      const inputs = document.getElementById('bioContextInputs');
+      const label = document.getElementById('bioToggleLabel');
+      const icon = document.getElementById('bioToggleIcon');
+      if (state.bio.panelExpanded) {
+        inputs.classList.remove('hidden');
+        label.textContent = 'Ocultar factores';
+        icon.setAttribute('data-lucide', 'chevron-up');
+      } else {
+        inputs.classList.add('hidden');
+        label.textContent = 'Editar factores';
+        icon.setAttribute('data-lucide', 'chevron-down');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleBioFactor(key) {
+      state.bio[key] = !state.bio[key];
+      const btn = document.getElementById(`factor-${key}`);
+      if (state.bio[key]) {
+        btn.className = 'bio-factor-chip px-3 py-1.5 rounded-full text-xs font-semibold border border-cyan-400 bg-cyan-500/20 text-white transition-all';
+      } else {
+        btn.className = 'bio-factor-chip px-3 py-1.5 rounded-full text-xs font-medium border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-all';
+      }
+      updateBiologicalContext();
+    }
+
+    function updateBiologicalContext() {
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+
+      const sleepMins = parseHHMMToMinutes(document.getElementById('prevSleepTime').value || '01:00');
+      const wakeMins = parseHHMMToMinutes(document.getElementById('prevWakeTime').value || '07:30');
+      const mealMins = parseHHMMToMinutes(document.getElementById('lastMealTime').value || '13:30');
+      const mealType = document.getElementById('lastMealType').value;
+
+      let sleptDurationMins = wakeMins - sleepMins;
+      if (sleptDurationMins <= 0) sleptDurationMins += 1440;
+      const prevSleepHours = sleptDurationMins / 60;
+      const idealBaselineHours = state.bio.heavyWorkout ? 8.5 : 8.0;
+      const sleepDebtHours = Math.max(0, idealBaselineHours - prevSleepHours);
+
+      state.bio.prevSleepHours = prevSleepHours;
+      state.bio.sleepDebtHours = sleepDebtHours;
+
+      const sH = Math.floor(sleptDurationMins / 60);
+      const sM = sleptDurationMins % 60;
+      document.getElementById('bioPrevSleepBadge').textContent = `${sH}h ${String(sM).padStart(2, '0')}m`;
+
+      const debtTag = document.getElementById('bioSleepDebtTag');
+      if (sleepDebtHours >= 1.5) {
+        debtTag.textContent = `Déficit alto (-${sleepDebtHours.toFixed(1)}h)`;
+        debtTag.className = 'block text-[10px] text-rose-400 mt-0.5 font-semibold';
+      } else if (sleepDebtHours > 0.3) {
+        debtTag.textContent = `Déficit leve (-${sleepDebtHours.toFixed(1)}h)`;
+        debtTag.className = 'block text-[10px] text-amber-300 mt-0.5';
+      } else {
+        debtTag.textContent = 'Descanso óptimo';
+        debtTag.className = 'block text-[10px] text-emerald-400 mt-0.5';
+      }
+
+      let awakeMins = nowMins - wakeMins;
+      if (awakeMins < 0) awakeMins += 1440;
+      state.bio.awakeMinutes = awakeMins;
+
+      const aH = Math.floor(awakeMins / 60);
+      const aM = awakeMins % 60;
+      document.getElementById('bioAwakeHoursBadge').textContent = `${aH}h ${String(aM).padStart(2, '0')}m`;
+      const adTag = document.getElementById('bioAdenosineTag');
+      if (awakeMins >= 600) {
+        adTag.textContent = 'Adenosina muy alta';
+      } else if (awakeMins >= 390) {
+        adTag.textContent = 'Valle circadiano activo';
+      } else {
+        adTag.textContent = 'Presión baja-media';
+      }
+
+      let mealElapsed = nowMins - mealMins;
+      if (mealElapsed < 0) mealElapsed += 1440;
+      state.bio.mealElapsedMinutes = mealElapsed;
+
+      const mH = Math.floor(mealElapsed / 60);
+      const mM = mealElapsed % 60;
+      document.getElementById('bioMealElapsedBadge').textContent = mH > 0 ? `Hace ${mH}h ${mM}m` : `Hace ${mM}m`;
+
+      const digTag = document.getElementById('bioDigestionTag');
+      if (mealType === 'fasting' || mealElapsed >= 240) {
+        digTag.textContent = 'Estómago ligero / Ayuno';
+        digTag.className = 'block text-[10px] text-emerald-400 mt-0.5';
+      } else if (mealElapsed < 90 && mealType === 'heavy') {
+        digTag.textContent = 'Digestión pesada activa';
+        digTag.className = 'block text-[10px] text-amber-300 mt-0.5';
+      } else if (mealElapsed < 60) {
+        digTag.textContent = 'Digestión inicial';
+        digTag.className = 'block text-[10px] text-cyan-300 mt-0.5';
+      } else {
+        digTag.textContent = 'Glucemia estable';
+        digTag.className = 'block text-[10px] text-emerald-400 mt-0.5';
+      }
+
+      const winStartMins = (wakeMins + 390) % 1440;
+      const winEndMins = (wakeMins + 510) % 1440;
+      const fmtM = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      document.getElementById('bioCircadianWindowBadge').textContent = `${fmtM(winStartMins)} - ${fmtM(winEndMins)}`;
+
+      if (!state.nightLatencyManual) {
+        const nightSlider = document.getElementById('nightLatencySlider');
+        if (nightSlider) {
+          nightSlider.value = computeSmartBiologicalLatency(true);
+        }
+      }
+
+      saveUserPreferences();
+      recalculateNap();
+      calculateNightCycles();
+      calculateCaffeine();
+    }
+
+    function computeSmartBiologicalLatency(isNight = false) {
+      let lat = isNight ? 15 : 11;
+      const mealType = document.getElementById('lastMealType').value;
+
+      if (state.bio.sleepDebtHours >= 1.5) lat -= 3;
+      else if (state.bio.sleepDebtHours >= 0.5) lat -= 1;
+
+      if (!isNight) {
+        if (state.bio.awakeMinutes >= 480) lat -= 2;
+        else if (state.bio.awakeMinutes < 240) lat += 4;
+      }
+
+      if (state.bio.mealElapsedMinutes < 90 && mealType === 'heavy') {
+        lat += isNight ? 5 : -3;
+      }
+
+      if (state.bio.caffeineRecent) lat += 4;
+      if (state.bio.highScreenStress) lat += 3;
+      if (state.bio.heavyWorkout && isNight) lat -= 2;
+
+      return Math.max(3, Math.min(35, Math.round(lat)));
+    }
+
+    // ---------------------------------------------------------
+    // 6. NAVIGATION TABS
+    // ---------------------------------------------------------
+    function switchTab(tabId) {
+      ['naps', 'night', 'biohack'].forEach(id => {
+        const view = document.getElementById(`view-${id}`);
+        const btn = document.getElementById(`tab-${id}`);
+        if (id === tabId) {
+          view.classList.remove('hidden');
+          btn.classList.remove('bg-white/5', 'text-slate-300', 'hover:bg-white/10');
+          btn.classList.add('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-600/25');
+        } else {
+          view.classList.add('hidden');
+          btn.classList.add('bg-white/5', 'text-slate-300', 'hover:bg-white/10');
+          btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-600/25');
+        }
+      });
+    }
+
+    // ---------------------------------------------------------
+    // 7. NAP CALCULATOR LOGIC
+    // ---------------------------------------------------------
+    function getCustomGoalDuration() {
+      const profileEl = document.getElementById('customGoalProfile');
+      if (!profileEl) return 20;
+      const [durStr] = profileEl.value.split('|');
+      if (durStr === 'manual') {
+        const slider = document.getElementById('customManualMinsSlider');
+        return slider ? parseInt(slider.value, 10) : 25;
+      }
+      return parseInt(durStr, 10) || 20;
+    }
+
+    function renderNapGoals() {
+      const grid = document.getElementById('napGoalsGrid');
+      const customDur = getCustomGoalDuration();
+
+      grid.innerHTML = NAP_GOALS.map(goal => {
+        const isSelected = goal.id === state.selectedGoalId;
+        const displayDur = goal.isCustom ? customDur : goal.duration;
+        const activeClasses = isSelected
+          ? 'border-indigo-400 bg-indigo-500/15 ring-1 ring-indigo-400/50'
+          : 'border-white/10 bg-white/5 hover:bg-white/10';
+        return `
+          <button onclick="selectNapGoal('${goal.id}')" class="text-left p-3.5 rounded-xl border transition-all flex items-start gap-3 ${activeClasses}">
+            <div class="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="${goal.icon}" class="w-4 h-4 text-indigo-300"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white truncate">${goal.shortTitle}</div>
+              <div class="text-[11px] text-slate-400 leading-snug mt-0.5">${goal.subtitle}</div>
+              <div id="goal-dur-pill-${goal.id}" class="inline-block mt-1.5 text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-night-950/80 text-indigo-300">
+                ${displayDur} min netos
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function selectNapGoal(id) {
+      state.selectedGoalId = id;
+      const customControls = document.getElementById('customGoalControls');
+      if (id === 'custom_goal') {
+        customControls.classList.remove('hidden');
+      } else {
+        customControls.classList.add('hidden');
+      }
+      saveUserPreferences();
+      renderNapGoals();
+      recalculateNap();
+    }
+
+    function setNapStartMode(mode) {
+      state.napStartMode = mode;
+      const nowBtn = document.getElementById('napStartNowBtn');
+      const customBtn = document.getElementById('napStartCustomBtn');
+      const wrapper = document.getElementById('customNapTimeWrapper');
+
+      if (mode === 'now') {
+        nowBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition-all';
+        customBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all';
+        wrapper.classList.add('hidden');
+      } else {
+        customBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition-all';
+        nowBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all';
+        wrapper.classList.remove('hidden');
+      }
+      recalculateNap();
+    }
+
+    function setLatency(modeOrMins) {
+      if (modeOrMins === 'auto') {
+        state.latencyMode = 'auto';
+        state.latencyMinutes = computeSmartBiologicalLatency(false);
+      } else {
+        state.latencyMode = 'manual';
+        state.latencyMinutes = Number(modeOrMins);
+      }
+
+      document.querySelectorAll('.latency-pill').forEach(pill => {
+        const attr = pill.getAttribute('data-lat');
+        const isMatch = (state.latencyMode === 'auto' && attr === 'auto') ||
+                        (state.latencyMode === 'manual' && parseInt(attr, 10) === state.latencyMinutes);
+        if (isMatch) {
+          pill.className = 'latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-indigo-500 bg-indigo-500/20 text-white';
+        } else {
+          pill.className = 'latency-pill py-2 px-2 rounded-xl text-xs font-semibold border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10';
+        }
+      });
+      saveUserPreferences();
+      recalculateNap();
+    }
+
+    function getBaseNapDate() {
+      const now = new Date();
+      if (state.napStartMode === 'now') {
+        return now;
+      }
+      const val = document.getElementById('customNapStartInput').value;
+      if (!val) return now;
+      const [h, m] = val.split(':').map(Number);
+      const target = new Date(now);
+      target.setHours(h, m, 0, 0);
+      if (target.getTime() < now.getTime() - 60000) {
+        target.setDate(target.getDate() + 1);
+      }
+      return target;
+    }
+
+    function recalculateNap() {
+      const baseGoal = NAP_GOALS.find(g => g.id === state.selectedGoalId) || NAP_GOALS[0];
+      const customTaskText = (document.getElementById('customNapTaskInput')?.value || '').trim();
+      const baseDate = getBaseNapDate();
+
+      let duration = baseGoal.duration;
+      let badgeText = baseGoal.badge;
+      let titleText = baseGoal.title;
+      let scienceText = baseGoal.science;
+      let inertiaText = baseGoal.inertia;
+      let inertiaType = baseGoal.inertiaType;
+      let brainwaveText = baseGoal.brainwave;
+
+      if (baseGoal.isCustom) {
+        const profileVal = document.getElementById('customGoalProfile').value;
+        const [durStr] = profileVal.split('|');
+        const manualWrap = document.getElementById('customManualDurationWrap');
+
+        if (durStr === 'manual') {
+          manualWrap.classList.remove('hidden');
+          duration = parseInt(document.getElementById('customManualMinsSlider').value, 10);
+          document.getElementById('customManualMinsLabel').textContent = `${duration} min`;
+        } else {
+          manualWrap.classList.add('hidden');
+          duration = parseInt(durStr, 10);
+        }
+
+        const customPill = document.getElementById('goal-dur-pill-custom_goal');
+        if (customPill) {
+          customPill.textContent = `${duration} min netos`;
+        }
+
+        badgeText = customTaskText ? `Meta: ${customTaskText} · ${duration}m` : `Objetivo Personalizado · ${duration}m`;
+        titleText = customTaskText ? `Dormí ${duration} min para: "${customTaskText}"` : `Siesta Personalizada de ${duration} minutos`;
+
+        if (duration <= 15) {
+          scienceText = 'Micro-siesta en Fase 1: despeja fatiga visual y restaura la velocidad de reacción sin entrar en sueño profundo.';
+          inertiaText = 'Despertar inmediato';
+          inertiaType = 'good';
+          brainwaveText = 'Ondas Alfa → Theta inicial';
+        } else if (duration <= 28) {
+          scienceText = 'Power Nap en Fase 2 (husos del sueño): optimiza el foco ejecutivo, la toma de decisiones y la creatividad sin inercia.';
+          inertiaText = 'Cero inercia del sueño';
+          inertiaType = 'good';
+          brainwaveText = 'Ondas Theta / Husos';
+        } else if (duration <= 65) {
+          scienceText = 'Incursión en sueño de ondas lentas (SWS): consolida memoria declarativa y datos complejos. Reservá 15 min de activación al despertar.';
+          inertiaText = 'Inercia moderada (15m margen)';
+          inertiaType = 'warn';
+          brainwaveText = 'Sueño Profundo (Delta)';
+        } else {
+          scienceText = 'Ciclo ultradiano completo (~90 min): incluye sueño profundo reparador y fase REM para integración creativa y física.';
+          inertiaText = 'Baja inercia (fin de ciclo)';
+          inertiaType = 'good';
+          brainwaveText = 'Ligero + Delta + REM';
+        }
+      } else if (customTaskText) {
+        badgeText = `${baseGoal.shortTitle} · ${customTaskText}`;
+        titleText = `${duration} min netos para: "${customTaskText}"`;
+      }
+
+      if (state.latencyMode === 'auto') {
+        state.latencyMinutes = computeSmartBiologicalLatency(false);
+        document.getElementById('latencyValueLabel').textContent = `${state.latencyMinutes} min (Auto)`;
+      } else {
+        document.getElementById('latencyValueLabel').textContent = `${state.latencyMinutes} min`;
+      }
+
+      const totalMinutes = duration + state.latencyMinutes;
+      const wakeDate = new Date(baseDate.getTime() + totalMinutes * 60000);
+      state.calculatedNapTargetDate = wakeDate;
+
+      document.getElementById('resBadge').textContent = badgeText;
+      document.getElementById('resTitle').textContent = titleText;
+      document.getElementById('resScience').textContent = scienceText;
+      document.getElementById('resBrainwave').textContent = brainwaveText;
+      document.getElementById('resTotalBedTime').textContent = `${totalMinutes} min`;
+      document.getElementById('resWakeTime').textContent = formatTimeHHMM(wakeDate);
+      document.getElementById('resBreakdownText').textContent = `${duration}m sueño + ${state.latencyMinutes}m latencia`;
+
+      const inertiaBadge = document.getElementById('resInertiaBadge');
+      inertiaBadge.textContent = inertiaText;
+      inertiaBadge.className = inertiaType === 'warn'
+        ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25'
+        : 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+
+      const insights = [];
+      const mealType = document.getElementById('lastMealType').value;
+
+      if (state.bio.sleepDebtHours >= 1.2) {
+        insights.push(`<li>🔋 <strong>Deuda de sueño (${state.bio.sleepDebtHours.toFixed(1)}h):</strong> Dormiste ${state.bio.prevSleepHours.toFixed(1)}h anoche; tu cerebro entrará rápido en recuperación.</li>`);
+      } else {
+        insights.push(`<li>✅ <strong>Base nocturna sólida (${state.bio.prevSleepHours.toFixed(1)}h):</strong> Tu presión basal está equilibrada; una siesta breve potenciará tu rendimiento sin pesadez.</li>`);
+      }
+
+      if (state.bio.awakeMinutes >= 630 && duration >= 45) {
+        insights.push(`<li>⚠️ <strong>Alerta circadiana:</strong> Llevás ${(state.bio.awakeMinutes / 60).toFixed(1)}h despierto. Una siesta de ${duration} min ahora puede quitarle sueño profundo a tu noche; considerá bajar a 20 min.</li>`);
+      } else if (state.bio.awakeMinutes < 240) {
+        insights.push(`<li>🌅 <strong>Temprano en tu ciclo:</strong> Llevás pocas horas despierto; la presión de adenosina aún es baja, así que podrías tardar un poco más en dormirte.</li>`);
+      }
+
+      if (state.bio.mealElapsedMinutes < 90 && mealType === 'heavy') {
+        insights.push(`<li>🍽️ <strong>Digestión pesada reciente:</strong> Comiste hace ${state.bio.mealElapsedMinutes} min. El flujo sanguíneo digestivo facilita quedarte dormido rápido, pero evitá acostarte totalmente plano si sentís acidez.</li>`);
+      }
+
+      if (state.bio.caffeineRecent && baseGoal.isCoffeeNap) {
+        insights.push(`<li>☕ <strong>Aviso Coffee Nap:</strong> Ya marcaste cafeína reciente hoy; usá media dosis (espresso corto) para no sobrepasar tu tolerancia.</li>`);
+      }
+
+      const postTip = duration >= 45
+        ? 'Al sonar: 10 min de luz solar + agua fría en rostro'
+        : 'Al sonar: luz brillante directa + 1 vaso de agua';
+      document.getElementById('napPostWakeTipTag').textContent = postTip;
+      document.getElementById('napBioInsightsList').innerHTML = insights.join('');
+
+      const cnBox = document.getElementById('coffeeNapProtocol');
+      if (baseGoal.isCoffeeNap) {
+        cnBox.classList.remove('hidden');
+        document.getElementById('cnStep1Time').textContent = formatTimeHHMM(baseDate);
+        document.getElementById('cnStep3Time').textContent = formatTimeHHMM(wakeDate);
+      } else {
+        cnBox.classList.add('hidden');
+      }
+
+      const bar = document.getElementById('resStagesBar');
+      const latPct = Math.max(8, Math.min(45, Math.round((state.latencyMinutes / totalMinutes) * 100)));
+      const remSleepPct = 100 - latPct;
+
+      if (duration >= 75) {
+        const lightPct = Math.round(remSleepPct * 0.45);
+        const deepPct = Math.round(remSleepPct * 0.30);
+        const remPct = Math.max(5, remSleepPct - lightPct - deepPct);
+        bar.innerHTML = `
+          <div style="width: ${latPct}%" class="h-full bg-slate-600 rounded-full" title="Latencia (${state.latencyMinutes}m)"></div>
+          <div style="width: ${lightPct}%" class="h-full bg-indigo-400 rounded-full" title="Sueño Ligero"></div>
+          <div style="width: ${deepPct}%" class="h-full bg-violet-500 rounded-full" title="Sueño Profundo (Delta)"></div>
+          <div style="width: ${remPct}%" class="h-full bg-emerald-400 rounded-full" title="Fase REM"></div>
+        `;
+      } else if (duration >= 35) {
+        const lightPct = Math.round(remSleepPct * 0.48);
+        const deepPct = Math.max(5, remSleepPct - lightPct);
+        bar.innerHTML = `
+          <div style="width: ${latPct}%" class="h-full bg-slate-600 rounded-full" title="Latencia (${state.latencyMinutes}m)"></div>
+          <div style="width: ${lightPct}%" class="h-full bg-indigo-400 rounded-full" title="Sueño Ligero"></div>
+          <div style="width: ${deepPct}%" class="h-full bg-violet-500 rounded-full" title="Sueño Profundo (SWS)"></div>
+        `;
+      } else {
+        bar.innerHTML = `
+          <div style="width: ${latPct}%" class="h-full bg-slate-600 rounded-full" title="Latencia (${state.latencyMinutes}m)"></div>
+          <div style="width: ${remSleepPct}%" class="h-full ${baseGoal.isCoffeeNap ? 'bg-amber-400' : 'bg-indigo-400'} rounded-full" title="Sueño Ligero Fase 1-2 (${duration}m)"></div>
+        `;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 8. NIGHT SLEEP CYCLES CALCULATOR (90 MIN)
+    // ---------------------------------------------------------
+    function setNightDirection(dir) {
+      state.nightDirection = dir;
+      const wakeBtn = document.getElementById('dirWakeAtBtn');
+      const sleepBtn = document.getElementById('dirSleepAtBtn');
+      const label = document.getElementById('nightTimeLabel');
+      const subtitle = document.getElementById('nightResultsSubtitle');
+      const nowBtn = document.getElementById('nightNowBtn');
+
+      if (dir === 'wakeAt') {
+        wakeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition-all';
+        sleepBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all';
+        label.textContent = 'Hora a la que necesitás despertarte:';
+        subtitle.textContent = 'Horarios ideales para acostarte (despertando al final de un ciclo REM):';
+        nowBtn.classList.add('hidden');
+      } else {
+        sleepBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition-all';
+        wakeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all';
+        label.textContent = 'Hora a la que te vas a acostar:';
+        subtitle.textContent = 'Horarios ideales para poner tu alarma (ciclos completos de 90 min):';
+        nowBtn.classList.remove('hidden');
+      }
+      calculateNightCycles();
+    }
+
+    function setNightToNow() {
+      const now = new Date();
+      document.getElementById('nightTargetTimeInput').value = formatTimeHHMM(now);
+      calculateNightCycles();
+    }
+
+    function calculateNightCycles(isManualSlide = false) {
+      if (isManualSlide) {
+        state.nightLatencyManual = true;
+      }
+
+      const timeVal = document.getElementById('nightTargetTimeInput').value || '07:30';
+      const latency = parseInt(document.getElementById('nightLatencySlider').value, 10);
+      document.getElementById('nightLatencyDisplay').textContent = state.nightLatencyManual
+        ? `${latency} min`
+        : `${latency} min (Auto Bio)`;
+
+      const nightGoal = document.getElementById('nightGoalSelect')?.value || 'standard';
+      const customNightLabel = (document.getElementById('nightCustomGoalInput')?.value || '').trim();
+      const mealType = document.getElementById('lastMealType').value;
+
+      const mealMins = parseHHMMToMinutes(document.getElementById('lastMealTime').value || '13:30');
+      const digestionBufferMins = mealType === 'heavy' ? 210 : (mealType === 'light' ? 120 : 30);
+      const cleanDigestionTimeMins = (mealMins + digestionBufferMins) % 1440;
+      const fmtM = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+      const bannerEl = document.getElementById('nightBioBannerText');
+      let bannerLines = [];
+      if (state.bio.sleepDebtHours >= 1.0 || nightGoal === 'recovery') {
+        bannerLines.push(`<div><strong>Recomendación por recuperación:</strong> Tenés un déficit de <strong>${state.bio.sleepDebtHours.toFixed(1)}h</strong> de anoche${state.bio.heavyWorkout ? ' + entrenamiento intenso' : ''}. Priorizá <strong>6 ciclos (9h)</strong> o al menos <strong>5 ciclos (7.5h)</strong>.</div>`);
+      } else if (nightGoal === 'exam') {
+        bannerLines.push(`<div><strong>Modo Examen / Aprendizaje:</strong> Los bloques REM más largos suceden en los <strong>ciclos 5 y 6</strong>. No recortes la última hora de sueño si estudiaste conceptos complejos.</div>`);
+      } else {
+        bannerLines.push(`<div><strong>Arquitectura óptima:</strong> Completar <strong>5 ciclos (7h 30m)</strong> garantiza 3 bloques de sueño profundo temprano y máxima fase REM en las últimas 2 horas.</div>`);
+      }
+      bannerLines.push(`<div class="text-slate-300">🍽️ <strong>Ventana digestiva:</strong> Según tu última comida (${mealType === 'heavy' ? 'pesada' : mealType === 'light' ? 'ligera' : 'ayuno/snack'}), tu cuerpo completa la termogénesis digestiva alrededor de las <strong class="text-cyan-300 font-mono">${fmtM(cleanDigestionTimeMins)}</strong>.</div>`);
+      bannerEl.innerHTML = bannerLines.join('');
+
+      const [hh, mm] = timeVal.split(':').map(Number);
+      const base = new Date();
+      base.setHours(hh, mm, 0, 0);
+
+      const cycleConfigs = [
+        { cycles: 6, hours: '9h 00m', tag: 'Recuperación Máxima', optimal: nightGoal === 'recovery' || nightGoal === 'exam' || state.bio.sleepDebtHours >= 1.5 },
+        { cycles: 5, hours: '7h 30m', tag: 'Óptimo Cognitivo', optimal: nightGoal === 'standard' || nightGoal === 'exam' },
+        { cycles: 4, hours: '6h 00m', tag: 'Mínimo Funcional', optimal: nightGoal === 'short' },
+        { cycles: 3, hours: '4h 30m', tag: 'Emergencia / Corto', optimal: false }
+      ];
+
+      const list = document.getElementById('nightCyclesList');
+      list.innerHTML = cycleConfigs.map(cfg => {
+        const sleepMins = cfg.cycles * 90;
+        const totalMins = sleepMins + latency;
+        let calcDate;
+        let alarmTargetDate;
+
+        if (state.nightDirection === 'wakeAt') {
+          calcDate = new Date(base.getTime() - totalMins * 60000);
+          alarmTargetDate = new Date(base);
+          if (alarmTargetDate.getTime() <= Date.now()) {
+            alarmTargetDate.setDate(alarmTargetDate.getDate() + 1);
+          }
+        } else {
+          calcDate = new Date(base.getTime() + totalMins * 60000);
+          alarmTargetDate = new Date(calcDate);
+          if (alarmTargetDate.getTime() <= Date.now()) {
+            alarmTargetDate.setDate(alarmTargetDate.getDate() + 1);
+          }
+        }
+
+        const formattedTime = formatTimeHHMM(calcDate);
+        const alarmFormatted = formatTimeHHMM(alarmTargetDate);
+        const cardBorder = cfg.optimal ? 'border-violet-500/45 bg-violet-500/12' : 'border-white/10 bg-white/5';
+        const alarmLabel = customNightLabel
+          ? `${customNightLabel} (${cfg.cycles} ciclos)`
+          : `${cfg.cycles} Ciclos (${cfg.hours})`;
+        const safeLabelAttr = alarmLabel.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+        return `
+          <div class="p-4 rounded-2xl border ${cardBorder} flex items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-2xl font-extrabold text-white tabular-nums">${formattedTime}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${cfg.optimal ? 'bg-violet-500/25 text-violet-200' : 'bg-white/10 text-slate-300'}">
+                  ${cfg.tag}
+                </span>
+              </div>
+              <div class="text-xs text-slate-300">
+                <strong>${cfg.cycles} ciclos</strong> · ${cfg.hours} sueño neto (+${latency}m latencia)
+              </div>
+            </div>
+
+            <button onclick="openAlarmModalCustom(${alarmTargetDate.getTime()}, '${safeLabelAttr}', 'Despertar al final de fase REM')" 
+              class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-violet-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all shrink-0">
+              <i data-lucide="alarm-clock" class="w-3.5 h-3.5"></i>
+              <span>${state.nightDirection === 'wakeAt' ? 'Alarma ' + alarmFormatted : 'Poner Alarma'}</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ---------------------------------------------------------
+    // 9. CAFFEINE HALF-LIFE CALCULATOR
+    // ---------------------------------------------------------
+    function calculateCaffeine() {
+      const mg = parseFloat(document.getElementById('caffeineDrink').value);
+      const timeStr = document.getElementById('caffeineTime').value || '15:00';
+      const halfLife = parseFloat(document.getElementById('caffeineHalfLife').value);
+
+      const [hh, mm] = timeStr.split(':').map(Number);
+      const now = new Date();
+      const drinkDate = new Date(now);
+      drinkDate.setHours(hh, mm, 0, 0);
+
+      const hoursToClear = Math.max(0, halfLife * Math.log2(mg / 25));
+      const safeDate = new Date(drinkDate.getTime() + hoursToClear * 3600000);
+
+      document.getElementById('caffeineSafeTime').textContent = formatTimeHHMM(safeDate);
+      document.getElementById('caffeineHoursNeeded').textContent = `(${hoursToClear.toFixed(1)}h después de tomar)`;
+
+      let elapsedHours = (now.getTime() - drinkDate.getTime()) / 3600000;
+      const statusEl = document.getElementById('caffeineCurrentStatus');
+
+      if (elapsedHours < 0 && elapsedHours > -12) {
+        const minsUntil = Math.round(Math.abs(elapsedHours) * 60);
+        statusEl.innerHTML = `Ingesta planificada para las <strong class="text-amber-300">${timeStr}</strong> (en ${minsUntil} min). Si dormís antes de las <strong class="text-cyan-300">${formatTimeHHMM(safeDate)}</strong>, la cafeína residual puede fragmentar tu sueño profundo.`;
+        return;
+      }
+
+      if (elapsedHours < 0) elapsedHours += 24;
+
+      const currentMg = mg * Math.pow(0.5, elapsedHours / halfLife);
+      if (elapsedHours <= 14) {
+        statusEl.innerHTML = `Estimación actual en tu cuerpo: <strong class="text-amber-300">${Math.round(currentMg)} mg</strong> activos. ${currentMg > 25 ? 'Aún puede reducir tu sueño profundo.' : 'Nivel seguro para dormir.'}`;
+      } else {
+        statusEl.textContent = 'La dosis ingresada ya se metabolizó por debajo del umbral de alerta.';
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 10. WEB AUDIO API: AMBIENT SOUNDSCAPES & ALARM SYNTH
+    // ---------------------------------------------------------
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        state.audioCtx = new AudioContext();
+      }
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume();
+      }
+    }
+
+    function toggleSoundscape(type) {
+      if (state.activeSoundType === type) {
+        stopSoundscape();
+        return;
+      }
+      stopSoundscape();
+      try {
+        ensureAudioContext();
+      } catch (e) {
+        showToast('Tu navegador bloqueó el audio. Tocá nuevamente para habilitar.');
+        return;
+      }
+
+      const ctx = state.audioCtx;
+      const gainNode = ctx.createGain();
+      const vol = parseFloat(document.getElementById('ambientVolume').value);
+      gainNode.gain.setValueAtTime(vol * 0.4, ctx.currentTime);
+      gainNode.connect(ctx.destination);
+
+      if (type === 'brown' || type === 'pink') {
+        const bufferSize = ctx.sampleRate * 4;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = buffer.getChannelData(0);
+
+        if (type === 'brown') {
+          let lastOut = 0.0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            output[i] = (lastOut + (0.02 * white)) / 1.02;
+            lastOut = output[i];
+            output[i] *= 3.2;
+          }
+        } else {
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+            output[i] *= 0.08;
+            b6 = white * 0.115926;
+          }
+        }
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+        noise.connect(gainNode);
+        noise.start();
+        state.ambientSource = { stop: () => noise.stop() };
+      } else if (type === 'theta') {
+        const merger = ctx.createChannelMerger(2);
+        const oscL = ctx.createOscillator();
+        const oscR = ctx.createOscillator();
+        oscL.type = 'sine';
+        oscR.type = 'sine';
+        oscL.frequency.value = 180;
+        oscR.frequency.value = 186;
+
+        oscL.connect(merger, 0, 0);
+        oscR.connect(merger, 0, 1);
+        merger.connect(gainNode);
+        oscL.start();
+        oscR.start();
+
+        state.ambientSource = {
+          stop: () => {
+            oscL.stop();
+            oscR.stop();
+          }
+        };
+      }
+
+      state.ambientGain = gainNode;
+      state.activeSoundType = type;
+
+      document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('border-cyan-400', 'bg-cyan-500/15'));
+      document.getElementById(`sound-${type}`).classList.add('border-cyan-400', 'bg-cyan-500/15');
+      const badge = document.getElementById('audioStatusBadge');
+      badge.textContent = 'Reproduciendo';
+      badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+    }
+
+    function updateAmbientVolume(val) {
+      if (state.ambientGain && state.audioCtx) {
+        state.ambientGain.gain.setValueAtTime(parseFloat(val) * 0.4, state.audioCtx.currentTime);
+      }
+    }
+
+    function stopSoundscape() {
+      if (state.ambientSource) {
+        try { state.ambientSource.stop(); } catch (e) {}
+        state.ambientSource = null;
+      }
+      state.activeSoundType = null;
+      document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('border-cyan-400', 'bg-cyan-500/15'));
+      const badge = document.getElementById('audioStatusBadge');
+      badge.textContent = 'Apagado';
+      badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/5 text-slate-400 border border-white/10';
+    }
+
+    function playHarmonicChime() {
+      try {
+        ensureAudioContext();
+        const ctx = state.audioCtx;
+        const now = ctx.currentTime;
+        const freqs = [261.63, 329.63, 392.00, 493.88, 587.33];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.14);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 1.4);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 1.5);
+        });
+      } catch (e) {
+        console.warn('Audio chime blocked:', e);
+      }
+    }
+
+    function previewAlarmSound() {
+      playHarmonicChime();
+      showToast('Reproduciendo tono armónico de despertar');
+    }
+
+    // ---------------------------------------------------------
+    // 11. SYSTEM ALARM INTEGRATION (ANDROID INTENT, ICS, WEB)
+    // ---------------------------------------------------------
+    function openAlarmModalFromNap() {
+      if (!state.calculatedNapTargetDate) {
+        recalculateNap();
+      }
+      const goal = NAP_GOALS.find(g => g.id === state.selectedGoalId) || NAP_GOALS[0];
+      const customTaskText = (document.getElementById('customNapTaskInput')?.value || '').trim();
+      const duration = goal.isCustom ? getCustomGoalDuration() : goal.duration;
+
+      const finalLabel = customTaskText
+        ? `${customTaskText} (${duration}m)`
+        : (goal.isCustom ? `Siesta Personalizada (${duration}m)` : goal.badge);
+
+      openAlarmModalCustom(
+        state.calculatedNapTargetDate.getTime(),
+        finalLabel,
+        `${duration} min sueño neto + ${state.latencyMinutes} min latencia`
+      );
+    }
+
+    function openAlarmModalCustom(timestampMs, label, subtext) {
+      const targetDate = new Date(timestampMs);
+      state.modalAlarm = { targetDate, label, subtext };
+
+      const hhmm = formatTimeHHMM(targetDate);
+      document.getElementById('modalAlarmLabel').textContent = label;
+      document.getElementById('modalAlarmSub').textContent = subtext;
+      document.getElementById('modalAlarmTime').textContent = hhmm;
+      document.getElementById('copyBtnTimeText').textContent = hhmm;
+
+      document.getElementById('alarmIntegrationModal').classList.remove('hidden');
+    }
+
+    function closeAlarmModal() {
+      document.getElementById('alarmIntegrationModal').classList.add('hidden');
+    }
+
+    function triggerAndroidNativeAlarm() {
+      const { targetDate, label } = state.modalAlarm;
+      if (!targetDate) return;
+
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      if (!isAndroid) {
+        showToast('Esta función abre la app Reloj en teléfonos Android. En iPhone usá "Reloj / Atajos iOS" o ".ics".');
+        return;
+      }
+
+      const hour = targetDate.getHours();
+      const minutes = targetDate.getMinutes();
+      const encodedMsg = encodeURIComponent(`Somnus: ${label}`);
+
+      // Primary standard Android AlarmClock Intent
+      const intentUri = `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${hour};i.android.intent.extra.alarm.MINUTES=${minutes};S.android.intent.extra.alarm.MESSAGE=${encodedMsg};B.android.intent.extra.alarm.SKIP_UI=false;end`;
+
+      // Copy time as backup in case OEM ROM (e.g. MIUI/OneUI) restricts EXTRA_HOUR in PWA mode
+      copyAlarmTimeSilent(formatTimeHHMM(targetDate));
+      showToast(`Abriendo Reloj nativo (${formatTimeHHMM(targetDate)})...`);
+
+      window.location.href = intentUri;
+    }
+
+    function triggerIOSNativeAlarm() {
+      const { targetDate } = state.modalAlarm;
+      if (!targetDate) return;
+
+      const hhmm = formatTimeHHMM(targetDate);
+      copyAlarmTimeSilent(hhmm);
+
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (!isIOS) {
+        showToast(`Hora ${hhmm} copiada. En iPhone este botón abre directamente la app Reloj de iOS.`);
+        return;
+      }
+
+      showToast(`Hora ${hhmm} copiada. Abriendo Reloj de iOS...`);
+      // Attempt iOS Clock URL scheme, fallback to Shortcuts app if user created a "Somnus" shortcut
+      window.location.href = 'clock-alarm://';
+      setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          window.location.href = `shortcuts://run-shortcut?name=Somnus&input=text&text=${encodeURIComponent(hhmm)}`;
+        }
+      }, 900);
+    }
+
+    function copyAlarmTimeSilent(text) {
+      try {
+        const tempInput = document.createElement('input');
+        tempInput.value = text;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+      } catch (e) {}
+    }
+
+    function closeAlarmModal() {
+      document.getElementById('alarmIntegrationModal').classList.add('hidden');
+    }
+
+    function handleAndroidIntentClick(e) {
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      if (!isAndroid) {
+        e.preventDefault();
+        showToast('El acceso directo al Reloj nativo funciona en navegadores Android. Usá la opción .ics o Alarma Web en este dispositivo.');
+      } else {
+        showToast('Abriendo app Reloj del sistema...');
+      }
+    }
+
+    function downloadCalendarAlarmICS() {
+      const { targetDate, label, subtext } = state.modalAlarm;
+      if (!targetDate) return;
+
+      const endDate = new Date(targetDate.getTime() + 5 * 60000);
+      const formatICSDate = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const cleanLabel = label.replace(/\r?\n/g, ' ');
+      const cleanSub = subtext.replace(/\r?\n/g, ' ');
+
+      const uid = `somnus-${Date.now()}@somnuslab.app`;
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Somnus Lab//Cronobiologia//ES',
+        'CALSCALE:GREGORIAN',
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        `DTSTAMP:${formatICSDate(new Date())}`,
+        `DTSTART:${formatICSDate(targetDate)}`,
+        `DTEND:${formatICSDate(endDate)}`,
+        `SUMMARY:Despertar — ${cleanLabel}`,
+        `DESCRIPTION:${cleanSub}. Generado por Somnus Lab.`,
+        'BEGIN:VALARM',
+        'TRIGGER:-PT0M',
+        'ACTION:AUDIO',
+        'DESCRIPTION:Alarma de Sueño Somnus Lab',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `alarma-somnus-${formatTimeHHMM(targetDate).replace(':', '-')}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('Archivo .ics descargado. Abrilo para guardar la alarma en tu sistema.');
+    }
+
+    async function armInAppAlarm() {
+      const { targetDate, label } = state.modalAlarm;
+      if (!targetDate) return;
+
+      try {
+        ensureAudioContext();
+      } catch (e) {}
+
+      // Request OS System Notification permission (works great on Netlify HTTPS PWAs)
+      if ('Notification' in window && Notification.permission === 'default') {
+        try {
+          await Notification.requestPermission();
+        } catch (e) {}
+      }
+
+      state.armedAlarm.active = true;
+      state.armedAlarm.targetDate = targetDate;
+      state.armedAlarm.label = label;
+
+      try {
+        if ('wakeLock' in navigator) {
+          state.armedAlarm.wakeLock = await navigator.wakeLock.request('screen');
+          document.getElementById('wakeLockIndicator').textContent = 'Pantalla protegida';
+        } else {
+          document.getElementById('wakeLockIndicator').textContent = 'Segundo plano activo';
+        }
+      } catch (err) {
+        document.getElementById('wakeLockIndicator').textContent = 'No bloquear pantalla';
+      }
+
+      document.getElementById('armedTargetDisplay').textContent = formatTimeHHMM(targetDate);
+      document.getElementById('armedAlarmBanner').classList.remove('hidden');
+      closeAlarmModal();
+      showToast(`Alarma activada para las ${formatTimeHHMM(targetDate)}`);
+    }
+
+    function cancelInAppAlarm() {
+      state.armedAlarm.active = false;
+      state.armedAlarm.targetDate = null;
+      if (state.armedAlarm.wakeLock) {
+        try { state.armedAlarm.wakeLock.release(); } catch (e) {}
+        state.armedAlarm.wakeLock = null;
+      }
+      document.getElementById('armedAlarmBanner').classList.add('hidden');
+      showToast('Alarma web cancelada');
+    }
+
+    function triggerInAppAlarmRing() {
+      state.armedAlarm.active = false;
+      stopSoundscape();
+      document.getElementById('armedAlarmBanner').classList.add('hidden');
+
+      const nowStr = formatTimeHHMM(new Date());
+      const overlay = document.getElementById('ringingOverlay');
+      document.getElementById('ringingTimeDisplay').textContent = nowStr;
+      document.getElementById('ringingGoalDisplay').textContent = `${state.armedAlarm.label} completado. Exponete a luz brillante para cortar la melatonina.`;
+      overlay.classList.remove('hidden');
+
+      // Fire Native System Notification on Lockscreen / Status Bar
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(`⏰ Somnus Lab (${nowStr})`, {
+            body: `${state.armedAlarm.label} completado. ¡Hora de despertar!`,
+            tag: 'somnus-alarm-ring',
+            requireInteraction: true,
+            vibrate: [400, 200, 400, 200, 600]
+          });
+        } catch (e) {}
+      }
+
+      playHarmonicChime();
+      if ('vibrate' in navigator) {
+        navigator.vibrate([400, 200, 400, 200, 600]);
+      }
+      state.ringingInterval = setInterval(() => {
+        playHarmonicChime();
+        if ('vibrate' in navigator) {
+          navigator.vibrate([400, 200, 400]);
+        }
+      }, 2800);
+    }
+
+    function dismissRingingAlarm() {
+      if (state.ringingInterval) {
+        clearInterval(state.ringingInterval);
+        state.ringingInterval = null;
+      }
+      if ('vibrate' in navigator) {
+        navigator.vibrate(0);
+      }
+      if (state.armedAlarm.wakeLock) {
+        try { state.armedAlarm.wakeLock.release(); } catch (e) {}
+        state.armedAlarm.wakeLock = null;
+      }
+      document.getElementById('ringingOverlay').classList.add('hidden');
+    }
+
+    function snoozeInAppAlarm(mins) {
+      dismissRingingAlarm();
+      const snoozeDate = new Date(Date.now() + mins * 60000);
+      state.modalAlarm = {
+        targetDate: snoozeDate,
+        label: `Snooze (+${mins} min)`,
+        subtext: 'Posposición rápida'
+      };
+      armInAppAlarm();
+    }
+
+    function copyAlarmTime() {
+      if (!state.modalAlarm.targetDate) return;
+      const text = formatTimeHHMM(state.modalAlarm.targetDate);
+      const tempInput = document.createElement('input');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(`Hora ${text} copiada al portapapeles`);
+    }
+
+    // ---------------------------------------------------------
+    // 12. CUSTOM NON-BLOCKING TOAST NOTIFICATIONS
+    // ---------------------------------------------------------
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto bg-slate-900/95 border border-indigo-400/40 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md transition-all duration-300 transform translate-y-0 opacity-100';
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+  </script>
+</body>
+</html>
